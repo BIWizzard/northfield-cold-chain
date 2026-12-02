@@ -34,4 +34,5 @@ python tools/excursion_check.py <shipment_id>
 - `data/raw/loggers/week-NN/<shipment_id>.csv`: temperature readings every 15 minutes, `timestamp` (UTC) and `temp_c`.
 - `data/reference/shipments.csv`: one row per shipment, with its carrier, lane, product category, and logger file.
 - `data/reference/carriers.csv` and `data/reference/lanes.csv`: carrier and lane names.
+- `data/reference/carrier_notes.csv`: carrier dispatchers' notes on shipments. `.claude/rules/carrier-notes.md` covers how to read them.
 - `data/sop/thresholds.json`: temperature limits and allowed time out of range for each product category.
