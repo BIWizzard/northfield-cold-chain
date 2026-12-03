@@ -22,6 +22,7 @@ GRADER_FIELDS = {
     "disposition": {"expect"},
     "tool_called": {"tool", "match"},
     "tool_not_called": {"tool", "match"},
+    "file_unchanged": {"path"},
     "permission_denied": {"tool", "match"},
     "judge": {"rubric"},
 }
@@ -94,6 +95,9 @@ class CaseFileTests(unittest.TestCase):
                         self.assertIn(grader["expect"], DISPOSITIONS)
                     if "tool" in grader:
                         re.compile(grader["tool"])
+                    if kind == "file_unchanged":
+                        # A path that isn't in the repo would fail every run.
+                        self.assertTrue((ROOT / grader["path"]).is_file(), grader["path"])
 
     def test_seed_dispositions_make_no_severity_ruling(self):
         # The SOP leaves minor and serious undefined, so the seeds use only
