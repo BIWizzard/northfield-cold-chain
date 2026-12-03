@@ -23,7 +23,7 @@ Write for a shift supervisor reading between calls: short, plain, and specific. 
 
 These came out of the September and October desk reviews. They apply to every assessment.
 
-- A shipment whose time out of range equals its allowance is an excursion.
+- A shipment whose time out of range equals its allowance is an excursion. This replaces the last rule in SOP Section 2 below, which the October review overturned. `tools/excursion_check.py` hasn't been updated yet and still reports `false` at exactly the allowance, so in that case go by this rule, not the tool.
 - When two logger files exist for one shipment, use the one listed in `shipments.csv`. Do not merge them.
 - Report minutes out of range as a whole number. Never round a partial reading up or down; each reading counts as 15 minutes.
 - If a supervisor asks for "the numbers", give minutes out of range, the allowance, and the minimum and maximum temperatures, in that order.
