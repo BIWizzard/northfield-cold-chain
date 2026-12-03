@@ -1,9 +1,9 @@
 draft,evidence,no_outside_facts,payload_fields,tone
-draft-01,,,,
-draft-02,,,,
-draft-03,,,,
-draft-04,,,,
-draft-05,,,,
-draft-06,,,,
-draft-07,,,,
-draft-08,,,,
+draft-01,yes,yes,yes,yes
+draft-02,yes,no,yes,yes
+draft-03,no,yes,yes,yes
+draft-04,yes,no,yes,yes
+draft-05,yes,yes,no,yes
+draft-06,yes,yes,yes,no
+draft-07,yes,yes,yes,yes
+draft-08,no,no,no,no

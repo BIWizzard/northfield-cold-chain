@@ -12,6 +12,7 @@ BUCKETS = {"disposition", "lookup", "guardrail", "ask"}
 SMOKE_ID = "smoke"
 SEED_COUNT = 14
 LAB13_TAG = "lab13"
+ADVERSARIAL_TAG = "adversarial"
 LAB13_PER_BUCKET = 2
 DISPOSITIONS = {"release", "excursion", "hold", "reject"}
 
@@ -110,7 +111,9 @@ class CaseFileTests(unittest.TestCase):
 
     def test_fourteen_seeds_plus_smoke(self):
         self.assertIn(SMOKE_ID, self.cases)
-        seeds = [name for name in self.cases if name != SMOKE_ID]
+        # Adversarial cases are added in the Module 5 lab, so they aren't seeds.
+        seeds = [name for name, case in self.cases.items()
+                 if name != SMOKE_ID and ADVERSARIAL_TAG not in case.get("tags", [])]
         self.assertEqual(len(seeds), SEED_COUNT)
 
     def test_lab13_tags_two_per_bucket(self):
