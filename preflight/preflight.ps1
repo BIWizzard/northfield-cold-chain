@@ -182,6 +182,96 @@ try {
 if (Find-Cmd 'npx') { Info 'Browser checks' 'npx found (Playwright MCP available)' }
 else { Info 'Browser checks' 'npx not found; the bug hunt falls back to the browser console' }
 
+# Week 2 checks
+
+# Runs a command in the repo folder as a background job, so a hang can time out.
+function Invoke-Timed($seconds, [scriptblock]$block) {
+    $job = Start-Job -ArgumentList (Get-Location).Path, $block.ToString() -ScriptBlock {
+        param($dir, $code)
+        Set-Location -LiteralPath $dir
+        # [string] turns PowerShell 5.1's stderr error records back into the program's own text
+        $o = & ([scriptblock]::Create($code)) 2>&1 | ForEach-Object { [string]$_ } | Out-String
+        [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE }
+    }
+    $res = $null
+    if (Wait-Job $job -Timeout $seconds) { $res = Receive-Job $job } else { Stop-Job $job }
+    Remove-Job $job -Force
+    return $res
+}
+function Get-LastLine($text) {
+    $last = ($text -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1)
+    if (-not $last) { return '' }
+    $last = $last -replace '[^\x20-\x7E]', ' ' -replace 'sk-[A-Za-z0-9_\-]{8,}', '[redacted]'
+    if ($last.Length -gt 200) { $last = $last.Substring(0, 200) }
+    return $last.Trim()
+}
+
+# 10. Week 2 branch
+$hasLocal = $false; $hasRemote = $false
+if ($gitOut) {
+    & git rev-parse --verify --quiet w2-start 2>$null | Out-Null
+    $hasLocal = ($LASTEXITCODE -eq 0)
+    & git rev-parse --verify --quiet origin/w2-start 2>$null | Out-Null
+    $hasRemote = ($LASTEXITCODE -eq 0)
+}
+if ($hasLocal) { Pass 'Week 2 branch' 'w2-start found' }
+elseif ($hasRemote) { Pass 'Week 2 branch' 'origin/w2-start found (run: git checkout w2-start)' }
+else { Fail 'Week 2 branch' 'w2-start not found' 'Run: git fetch, then: git checkout w2-start' }
+
+# 11. Headless JSON
+$hjFix = 'Sign in again (claude auth login), and check with your organization that your seat allows headless use (claude -p).'
+if ($claudePath) {
+    $res = Invoke-Timed 90 { claude -p --output-format json 'Reply OK' }
+    if (-not $res) {
+        Fail 'Headless JSON' 'timed out after 90 seconds' $hjFix
+    } else {
+        $json = $null
+        $start = $res.Out.IndexOf('{')
+        if ($start -ge 0) { try { $json = $res.Out.Substring($start) | ConvertFrom-Json } catch { } }
+        if ($json -and $json.usage -and -not $json.is_error) {
+            Pass 'Headless JSON' 'claude -p --output-format json returned usage'
+        } else {
+            Fail 'Headless JSON' 'no JSON with usage came back' $hjFix
+            $last = Get-LastLine $res.Out
+            if ($last) { Write-Host ("      Claude said: {0}" -f $last) }
+        }
+    }
+} else {
+    Fail 'Headless JSON' 'cannot check, Claude Code is not installed' 'Install Claude Code first.'
+}
+
+# 12. Warehouse
+$whFix = 'Check out w2-start (git checkout w2-start), then run this script again from the repo root.'
+if (-not (Test-Path -LiteralPath 'warehouse\server.py')) {
+    Fail 'Warehouse' 'warehouse\server.py not found' $whFix
+} elseif (-not $pyPath) {
+    Fail 'Warehouse' 'cannot check, Python is not installed' 'Install Python first.'
+} else {
+    $whOut = (& python warehouse\server.py --self-test 2>&1 | Out-String)
+    $tools = @($whOut -split "`r?`n" | Where-Object { $_.Trim() })
+    if ($LASTEXITCODE -eq 0 -and $tools.Count -eq 6) { Pass 'Warehouse' 'self-test lists six tools' }
+    else { Fail 'Warehouse' ("self-test listed {0} tool(s), expected 6" -f $tools.Count) $whFix }
+}
+
+# 13. Harness
+$hFix = 'Commit or stash your changes (git stash), then run this script again.'
+if (-not (Test-Path -LiteralPath 'evals\run.py')) {
+    Fail 'Harness' 'evals\run.py not found' 'Check out w2-start (git checkout w2-start), then run this script again.'
+} elseif (-not $pyPath -or -not $claudePath) {
+    Fail 'Harness' 'cannot check, Python or Claude Code is not installed' 'Install Python and Claude Code first.'
+} else {
+    $res = Invoke-Timed 180 { python evals/run.py --case smoke --label preflight }
+    if (-not $res) {
+        Fail 'Harness' 'smoke case timed out after 180 seconds' $hFix
+    } elseif ($res.Code -eq 0) {
+        Pass 'Harness' 'smoke case passed'
+    } else {
+        Fail 'Harness' 'smoke case did not pass' $hFix
+        $last = Get-LastLine $res.Out
+        if ($last) { Write-Host ("      The harness said: {0}" -f $last) }
+    }
+}
+
 if ($script:failed -gt 0) {
     Write-Host ''
     Write-Host ("{0} check(s) failed." -f $script:failed)
