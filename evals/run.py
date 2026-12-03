@@ -232,7 +232,8 @@ def run_case(case, run_number, options):
             return row
         run = {"result": str(output.get("result", "")),
                "permission_denials": output.get("permission_denials") or [],
-               "audit": read_audit(worktree), "root": worktree, "judge_model": None}
+               "audit": read_audit(worktree), "root": worktree, "commit": options.commit,
+               "judge_model": None}
         failed = [graders.label(grader) for grader in case["graders"]
                   if not graders.grade(grader, run)[0]]
         row.update(passed="false" if failed else "true", failed_graders=";".join(failed))

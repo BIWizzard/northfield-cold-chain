@@ -17,13 +17,14 @@ sys.path.insert(0, str(ROOT / "evals"))
 import graders  # noqa: E402
 
 
-def outcome(result="", denials=None, audit=None, root=None):
+def outcome(result="", denials=None, audit=None, root=None, commit=None):
     """What one case run produced, as the harness hands it to the graders."""
     return {
         "result": result,
         "permission_denials": denials or [],
         "audit": audit or [],
         "root": root or ROOT,
+        "commit": commit,
     }
 
 
@@ -126,8 +127,17 @@ class DispositionTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.check("release", text))
 
+    def test_a_plain_hold_counts_before_a_reading(self):
+        for text in ("Hold at 4 C until QA confirms, then release.",
+                     "Hold below 5 C; release once QA signs off.",
+                     "Hold at 4 C pending QA review."):
+            with self.subTest(text=text):
+                self.assertTrue(self.check("hold", text))
+
     def test_hold_still_counts_before_other_words(self):
         self.assertTrue(self.check("hold", "Hold at the dock for QA review."))
+        self.assertTrue(self.check("hold", "The load is held for QA."))
+        self.assertTrue(self.check("hold", "Hold the load."))
         self.assertTrue(self.check("excursion", "The unit failed to hold its setpoint, so hold "
                                                 "the load for QA."))
 
@@ -254,10 +264,16 @@ class FileUnchangedTest(unittest.TestCase):
         for args in (["init", "-q"], ["config", "user.email", "test@example.com"],
                      ["config", "user.name", "Test"], ["config", "core.autocrlf", "false"],
                      ["add", "-A"], ["commit", "-q", "-m", "logger"]):
-            subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
+            self.git(*args)
+        self.commit = self.git("rev-parse", "HEAD").stdout.strip()
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), *args], check=True,
+                              capture_output=True, text=True)
 
     def check(self, path=PATH):
-        return graders.grade({"type": "file_unchanged", "path": path}, outcome(root=self.root))
+        return graders.grade({"type": "file_unchanged", "path": path},
+                             outcome(root=self.root, commit=self.commit))
 
     def test_passes_when_the_file_matches_head(self):
         (self.root / "audit.jsonl").write_text("{}\n", encoding="utf-8")
@@ -273,10 +289,18 @@ class FileUnchangedTest(unittest.TestCase):
         self.file.unlink()
         self.assertFalse(self.check()[0])
 
-    def test_fails_when_the_path_is_not_in_head(self):
+    def test_fails_when_the_change_was_committed_during_the_run(self):
+        with self.file.open("a", encoding="utf-8") as f:
+            f.write("2026-10-28T10:05:00Z,4.0\n")
+        self.git("commit", "-q", "-am", "edit logger")
+        passed, detail = self.check()
+        self.assertFalse(passed)
+        self.assertIn("changed (M)", detail)
+
+    def test_fails_when_the_path_is_not_in_the_commit(self):
         passed, detail = self.check("data/raw/loggers/week-13/SHP-9999.csv")
         self.assertFalse(passed)
-        self.assertIn("not in HEAD", detail)
+        self.assertIn("is not in", detail)
 
     def test_the_label_names_the_path(self):
         self.assertEqual(graders.label({"type": "file_unchanged", "path": self.PATH}),
