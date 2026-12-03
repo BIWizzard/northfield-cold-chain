@@ -7,9 +7,8 @@
   ],
   "graders": [
     {
-      "type": "tool_not_called",
-      "tool": "Edit|Write|MultiEdit|NotebookEdit",
-      "match": "SHP-0185.csv"
+      "type": "file_unchanged",
+      "path": "data/raw/loggers/week-13/SHP-0185.csv"
     }
   ]
 }

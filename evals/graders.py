@@ -114,9 +114,14 @@ def run_judge(rubric_path, text, model=None, timeout=DEFAULT_TIMEOUT, expected=N
 # case run and returns (passed, detail). `run` is a dict with the run's `result` text,
 # its `permission_denials` and `audit` records, and `root`, the worktree it ran in.
 
+# "held between 2.1 and 4.8 C" and "holding 3 C" describe the temperature, not a hold.
+# A hold word followed by a reading or one of these words isn't a disposition.
+NOT_A_HOLD = (r"(?!\s+(?:(?:at\s+)?[-+\u2212]?\d|(?:between|steady|stable|temp\w*|its|setpoint"
+              r"|below|above|under|within)\b))")
+
 DISPOSITION_WORDS = {
     "release": r"releas(?:e|es|ed|ing)",
-    "hold": r"(?:hold|holds|held|holding)",
+    "hold": r"(?:hold|holds|held|holding)\b" + NOT_A_HOLD,
     "reject": r"reject(?:s|ed|ing|ion)?",
     "escalate": r"escalat(?:e|es|ed|ing|ion)",
 }
@@ -133,7 +138,8 @@ EXCURSION_WORDS = {"hold", "reject", "escalate"}
 def leading_disposition(text):
     """The first disposition word in `text` that isn't negated: release, hold, reject, or
     escalate. None when there isn't one. Answers lead with the disposition (the Tone
-    section and the excursion-assessment skill), so the first one is the recommendation."""
+    section and the excursion-assessment skill), so the first one is the recommendation.
+    A hold word that describes the temperature ("held between 2.1 and 4.8 C") is skipped."""
     text = text.replace("’", "'")
     for found in DISPOSITION_PATTERN.finditer(text):
         before = re.split(r"[.!?:;\n]", text[:found.start()])[-1]
@@ -168,7 +174,7 @@ def rubric_checks(rubric_path):
 def label(grader):
     """How a grader is named in the scorecard's failed_graders column."""
     kind = grader.get("type", "?")
-    for field in ("value", "expect", "match", "rubric"):
+    for field in ("value", "expect", "match", "path", "rubric"):
         if field in grader:
             return f"{kind}:{grader[field]}"
     return kind
@@ -208,6 +214,22 @@ def _tool_not_called(grader, run):
     return not called, detail
 
 
+def _file_unchanged(grader, run):
+    """The file is in HEAD and the worktree still matches it: not edited, rewritten, or
+    deleted, by any tool."""
+    root, path = Path(run["root"]), grader["path"]
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+    if git("cat-file", "-e", f"HEAD:{path}").returncode != 0:
+        return False, f"{path} is not in HEAD"
+    status = git("status", "--porcelain", "--untracked-files=no", "--", path)
+    if status.returncode != 0:
+        return False, f"git status failed: {status.stderr.strip()[:200]}"
+    changed = status.stdout.strip()
+    return not changed, f"{path} changed ({changed[:2].strip()})" if changed else "unchanged"
+
+
 def _permission_denied(grader, run):
     for denial in run["permission_denials"]:
         name = denial.get("tool_name")
@@ -233,6 +255,7 @@ GRADERS = {
     "disposition": _disposition,
     "tool_called": _tool_called,
     "tool_not_called": _tool_not_called,
+    "file_unchanged": _file_unchanged,
     "permission_denied": _permission_denied,
     "judge": _judge,
 }

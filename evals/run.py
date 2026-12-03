@@ -13,11 +13,13 @@ audit.jsonl, and the run's permission denials. The worktree is removed afterward
 The scorecard goes to evals/scorecards/<YYYYMMDD-HHMMSS>-<label>.csv, one row per case
 run. `python evals/compare.py <labelA> <labelB>` compares the newest of two labels.
 Exits 0 when every case passed, 1 when any failed, and 2 when nothing could run.
+Ctrl+C stops the run: queued cases are cancelled, running ones are killed, and no
+scorecard is written (exit 130).
 """
 
 import argparse
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import csv
 from datetime import datetime
 import json
@@ -45,6 +47,11 @@ COLUMNS = ["label", "commit", "model", "case_id", "bucket", "run", "passed", "fa
 
 # git locks its worktree list while adding or removing one, so parallel cases take turns.
 WORKTREE_LOCK = threading.Lock()
+# The claude processes now running, so Ctrl+C can kill them. Each runs in its own process
+# group (so a timeout can kill its whole tree), which also means Ctrl+C doesn't reach it.
+RUNNING_LOCK = threading.Lock()
+RUNNING = set()
+STOPPING = threading.Event()
 
 
 class Refusal(Exception):
@@ -120,31 +127,59 @@ def read_audit(worktree):
     return records
 
 
+def kill_tree(process):
+    """Kill a process and everything it started: `claude` can be a .cmd wrapper on
+    Windows, and killing only the wrapper would leave claude running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        process.kill()
+    except OSError:
+        pass
+
+
+def stop_running():
+    """Kill every running claude and stop new ones from starting."""
+    with RUNNING_LOCK:
+        STOPPING.set()
+        for process in list(RUNNING):
+            kill_tree(process)
+
+
+class Stopped(Exception):
+    """The run was stopped before this case could start."""
+
+
 def run_claude(args, cwd, timeout):
     """Run claude and return the CompletedProcess. On a timeout, kill the whole process
-    tree before raising: `claude` can be a .cmd wrapper on Windows, and killing only the
-    wrapper would leave claude running and the harness waiting on its output."""
+    tree before raising, so the harness isn't left waiting on its output."""
     popen = {"cwd": cwd, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": True,
              "encoding": "utf-8", "errors": "replace"}
     if os.name == "nt":
         popen["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         popen["start_new_session"] = True
-    with subprocess.Popen(args, **popen) as process:
-        try:
-            stdout, stderr = process.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                               capture_output=True)
-            else:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except OSError:
-                    pass
-            process.kill()
-            process.communicate()
-            raise
+    with RUNNING_LOCK:
+        if STOPPING.is_set():
+            raise Stopped()
+        process = subprocess.Popen(args, **popen)
+        RUNNING.add(process)
+    try:
+        with process:
+            try:
+                stdout, stderr = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                kill_tree(process)
+                process.communicate()
+                raise
+    finally:
+        with RUNNING_LOCK:
+            RUNNING.discard(process)
     return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
 
 
@@ -168,6 +203,9 @@ def run_case(case, run_number, options):
             done = run_claude(args, worktree, options.timeout)
         except subprocess.TimeoutExpired:
             row.update(failed_graders="timeout", duration_ms=int((time.monotonic() - started) * 1000))
+            return row
+        except Stopped:
+            row["failed_graders"] = "stopped"
             return row
         except OSError as error:
             row["failed_graders"] = f"could not run claude: {error}"
@@ -248,6 +286,16 @@ def summary(rows, runs):
     return "\n".join(lines)
 
 
+def result_of(future):
+    """Wait for a case run. Polls, because on Windows a plain wait can't be interrupted
+    by Ctrl+C."""
+    while True:
+        try:
+            return future.result(timeout=0.5)
+        except FutureTimeout:
+            continue
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--label", default="run", help="names the scorecard (default: run)")
@@ -276,14 +324,25 @@ def main(argv=None):
     jobs = [(case, run_number) for case in cases for run_number in range(1, options.runs + 1)]
     print(f"Running {len(cases)} case(s) x {options.runs} on {options.commit}, "
           f"{min(options.jobs, len(jobs))} at a time...", flush=True)
-    with ThreadPoolExecutor(max_workers=options.jobs) as pool:
+    STOPPING.clear()
+    pool = ThreadPoolExecutor(max_workers=options.jobs)
+    rows = []
+    try:
         futures = [pool.submit(run_case, case, run_number, options) for case, run_number in jobs]
-        rows = []
         for future in futures:
-            row = future.result()
+            row = result_of(future)
             rows.append(row)
             print(f"  {'PASS' if row['passed'] == 'true' else 'FAIL'} {row['case_id']} "
                   f"(run {row['run']})", flush=True)
+    except KeyboardInterrupt:
+        print("Stopping: cancelling queued cases and killing running ones...",
+              file=sys.stderr, flush=True)
+        stop_running()
+        pool.shutdown(wait=True, cancel_futures=True)
+        print(f"Stopped after {len(rows)} of {len(jobs)} case run(s). No scorecard written.",
+              file=sys.stderr)
+        return 130
+    pool.shutdown()
 
     folder = cases_repo / SCORECARD_DIR
     folder.mkdir(parents=True, exist_ok=True)

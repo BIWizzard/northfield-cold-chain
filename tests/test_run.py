@@ -7,7 +7,9 @@ reacts to words in the case's prompt: AUDIT writes an audit.jsonl record, HOLD a
 something that isn't JSON.
 """
 
+import contextlib
 import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -15,7 +17,9 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / "evals" / "run.py"
@@ -285,6 +289,43 @@ class FailureTest(HarnessTestCase):
                                      [{"type": "permission_denied", "tool": "Edit", "match": "SHP-0001"}]))
         self.commit("deny beta")
         self.assertEqual(self.run_harness("--case", "beta").returncode, 0)
+
+
+class InterruptTest(HarnessTestCase):
+    """Ctrl+C, simulated in-process: the wait for the first result raises KeyboardInterrupt
+    once a claude is running, as it would when the participant presses Ctrl+C."""
+
+    def test_ctrl_c_kills_the_running_case_and_cancels_the_queued_runs(self):
+        self.write_case("alpha", case("alpha", "disposition", "SLOW one",
+                                      [{"type": "disposition", "expect": "release"}]))
+        self.commit("slow alpha")
+        sys.path.insert(0, str(ROOT / "evals"))
+        self.addCleanup(sys.path.remove, str(ROOT / "evals"))
+        import run  # noqa: E402
+
+        def interrupt(future):
+            deadline = time.monotonic() + 20
+            while not run.RUNNING and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(run.RUNNING, "claude never started")
+            raise KeyboardInterrupt
+
+        cwd = os.getcwd()
+        os.chdir(self.repo)
+        self.addCleanup(os.chdir, cwd)
+        started = time.monotonic()
+        with mock.patch.dict(os.environ, EVALS_CLAUDE=str(self.stub), STUB_LOG=str(self.log)), \
+                mock.patch.object(run, "result_of", interrupt), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = run.main(["--case", "alpha", "--runs", "3", "--jobs", "1"])
+        self.assertEqual(code, 130)
+        self.assertLess(time.monotonic() - started, 20, "the SLOW case wasn't killed")
+        self.assertEqual(len(self.calls()), 1, "queued runs weren't cancelled")
+        self.assertEqual(self.scorecards(), [])
+        worktrees = [line for line in git(self.repo, "worktree", "list", "--porcelain").splitlines()
+                     if line.startswith("worktree ")]
+        self.assertEqual(len(worktrees), 1, worktrees)
+        self.assertFalse(run.RUNNING)
 
 
 class CompareTest(HarnessTestCase):
