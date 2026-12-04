@@ -180,6 +180,111 @@ else
   info "Browser checks" "npx not found; the bug hunt falls back to the browser console"
 fi
 
+# Week 2 checks
+
+# run_timed SECONDS OUTFILE COMMAND...: runs the command in the background with a time limit.
+# Sets timed_out=1 on a timeout, otherwise run_code to the command's exit code.
+run_timed() {
+  local limit=$1 out=$2 pid waited=0
+  shift 2
+  "$@" >"$out" 2>&1 </dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null && [ "$waited" -lt "$limit" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  timed_out=0
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null
+    timed_out=1
+  else
+    wait "$pid"
+    run_code=$?
+  fi
+}
+# last_line FILE: the file's last non-blank line, ASCII only, key-like strings redacted, truncated
+last_line() {
+  grep -v '^[[:space:]]*$' "$1" | tail -1 | LC_ALL=C tr -c '\040-\176' ' ' | sed -E 's/sk-[A-Za-z0-9_-]{8,}/[redacted]/g' | cut -c1-200 | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
+}
+
+# 10. Week 2 branch
+if git rev-parse --verify --quiet w2-start >/dev/null 2>&1; then
+  pass "Week 2 branch" "w2-start found"
+elif git rev-parse --verify --quiet origin/w2-start >/dev/null 2>&1; then
+  pass "Week 2 branch" "origin/w2-start found (run: git checkout w2-start)"
+else
+  fail "Week 2 branch" "w2-start not found" "Run: git fetch, then: git checkout w2-start"
+fi
+
+# 11. Headless JSON
+hj_fix="Sign in again (claude auth login), and check with your organization that your seat allows headless use (claude -p)."
+if [ "$have_claude" = 1 ]; then
+  hj_file=$(mktemp "${TMPDIR:-/tmp}/preflight.XXXXXX")
+  run_timed 90 "$hj_file" claude -p --output-format json "Reply OK"
+  if [ "$timed_out" = 1 ]; then
+    fail "Headless JSON" "timed out after 90 seconds" "$hj_fix"
+  elif grep -q '"usage"' "$hj_file" && ! grep -Eq '"is_error"[[:space:]]*:[[:space:]]*true' "$hj_file"; then
+    pass "Headless JSON" "claude -p --output-format json returned usage"
+  else
+    fail "Headless JSON" "no JSON with usage came back" "$hj_fix"
+    last=$(last_line "$hj_file")
+    [ -n "$last" ] && echo "      Claude said: $last"
+  fi
+  rm -f "$hj_file"
+else
+  fail "Headless JSON" "cannot check, Claude Code is not installed" "Install Claude Code first."
+fi
+
+# 12. Warehouse
+wh_fix="Check out w2-start (git checkout w2-start), then run this script again from the repo root."
+if [ ! -f warehouse/server.py ]; then
+  fail "Warehouse" "warehouse/server.py not found" "$wh_fix"
+elif ! command -v python >/dev/null 2>&1; then
+  fail "Warehouse" "cannot check, the python command is missing" "Fix the Python check first."
+else
+  wh_out=$(python warehouse/server.py --self-test 2>&1)
+  wh_code=$?
+  wh_tools=$(printf '%s\n' "$wh_out" | grep -c '[^[:space:]]')
+  if [ "$wh_code" -eq 0 ] && [ "$wh_tools" -eq 6 ]; then
+    pass "Warehouse" "self-test lists six tools"
+  else
+    fail "Warehouse" "self-test listed $wh_tools tool(s), expected 6" "$wh_fix"
+  fi
+fi
+
+# 13. Harness
+h_fix="Commit or stash your changes (git stash), then run this script again."
+h_fail_fix="If the Headless JSON check failed, fix that first. Otherwise ask the facilitator."
+h_slow_fix="Run this script again. If the smoke case times out again, ask the facilitator."
+if [ ! -f evals/run.py ]; then
+  fail "Harness" "evals/run.py not found" "Check out w2-start (git checkout w2-start), then run this script again."
+elif [ "$have_claude" != 1 ] || ! command -v python >/dev/null 2>&1; then
+  fail "Harness" "cannot check, Python or Claude Code is not installed" "Install Python and Claude Code first."
+else
+  h_file=$(mktemp "${TMPDIR:-/tmp}/preflight.XXXXXX")
+  # --timeout 150 lets the harness time the case out and remove its worktree itself,
+  # inside preflight's own 180-second limit.
+  run_timed 180 "$h_file" python evals/run.py --case smoke --label preflight --timeout 150
+  if [ "$timed_out" = 1 ]; then
+    fail "Harness" "smoke case timed out after 180 seconds" "$h_slow_fix"
+  elif [ "$run_code" -eq 0 ]; then
+    pass "Harness" "smoke case passed"
+  elif [ "$run_code" -eq 1 ]; then
+    # Exit 1: the case ran and a grader failed. The summary's FAIL line says which.
+    fail "Harness" "smoke case ran but failed" "$h_fail_fix"
+    grep 'FAIL smoke' "$h_file" | tail -1 >"$h_file.fail"
+    last=$(last_line "$h_file.fail")
+    rm -f "$h_file.fail"
+    [ -n "$last" ] && echo "      The harness said: $last"
+  else
+    # Exit 2: the harness refused to run, and its last line is the reason.
+    fail "Harness" "smoke case did not pass" "$h_fix"
+    last=$(last_line "$h_file")
+    [ -n "$last" ] && echo "      The harness said: $last"
+  fi
+  rm -f "$h_file"
+fi
+
 echo ""
 if [ "$failed" -gt 0 ]; then
   echo "$failed check(s) failed."
