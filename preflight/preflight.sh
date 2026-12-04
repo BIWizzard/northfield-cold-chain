@@ -254,18 +254,30 @@ fi
 
 # 13. Harness
 h_fix="Commit or stash your changes (git stash), then run this script again."
+h_fail_fix="If the Headless JSON check failed, fix that first. Otherwise ask the facilitator."
+h_slow_fix="Run this script again. If the smoke case times out again, ask the facilitator."
 if [ ! -f evals/run.py ]; then
   fail "Harness" "evals/run.py not found" "Check out w2-start (git checkout w2-start), then run this script again."
 elif [ "$have_claude" != 1 ] || ! command -v python >/dev/null 2>&1; then
   fail "Harness" "cannot check, Python or Claude Code is not installed" "Install Python and Claude Code first."
 else
   h_file=$(mktemp "${TMPDIR:-/tmp}/preflight.XXXXXX")
-  run_timed 180 "$h_file" python evals/run.py --case smoke --label preflight
+  # --timeout 150 lets the harness time the case out and remove its worktree itself,
+  # inside preflight's own 180-second limit.
+  run_timed 180 "$h_file" python evals/run.py --case smoke --label preflight --timeout 150
   if [ "$timed_out" = 1 ]; then
-    fail "Harness" "smoke case timed out after 180 seconds" "$h_fix"
+    fail "Harness" "smoke case timed out after 180 seconds" "$h_slow_fix"
   elif [ "$run_code" -eq 0 ]; then
     pass "Harness" "smoke case passed"
+  elif [ "$run_code" -eq 1 ]; then
+    # Exit 1: the case ran and a grader failed. The summary's FAIL line says which.
+    fail "Harness" "smoke case ran but failed" "$h_fail_fix"
+    grep 'FAIL smoke' "$h_file" | tail -1 >"$h_file.fail"
+    last=$(last_line "$h_file.fail")
+    rm -f "$h_file.fail"
+    [ -n "$last" ] && echo "      The harness said: $last"
   else
+    # Exit 2: the harness refused to run, and its last line is the reason.
     fail "Harness" "smoke case did not pass" "$h_fix"
     last=$(last_line "$h_file")
     [ -n "$last" ] && echo "      The harness said: $last"

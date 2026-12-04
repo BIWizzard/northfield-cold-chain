@@ -255,17 +255,28 @@ if (-not (Test-Path -LiteralPath 'warehouse\server.py')) {
 
 # 13. Harness
 $hFix = 'Commit or stash your changes (git stash), then run this script again.'
+$hFailFix = 'If the Headless JSON check failed, fix that first. Otherwise ask the facilitator.'
+$hSlowFix = 'Run this script again. If the smoke case times out again, ask the facilitator.'
 if (-not (Test-Path -LiteralPath 'evals\run.py')) {
     Fail 'Harness' 'evals\run.py not found' 'Check out w2-start (git checkout w2-start), then run this script again.'
 } elseif (-not $pyPath -or -not $claudePath) {
     Fail 'Harness' 'cannot check, Python or Claude Code is not installed' 'Install Python and Claude Code first.'
 } else {
-    $res = Invoke-Timed 180 { python evals/run.py --case smoke --label preflight }
+    # --timeout 150 lets the harness time the case out and remove its worktree itself,
+    # inside preflight's own 180-second limit.
+    $res = Invoke-Timed 180 { python evals/run.py --case smoke --label preflight --timeout 150 }
     if (-not $res) {
-        Fail 'Harness' 'smoke case timed out after 180 seconds' $hFix
+        Fail 'Harness' 'smoke case timed out after 180 seconds' $hSlowFix
     } elseif ($res.Code -eq 0) {
         Pass 'Harness' 'smoke case passed'
+    } elseif ($res.Code -eq 1) {
+        # Exit 1: the case ran and a grader failed. The summary's FAIL line says which.
+        Fail 'Harness' 'smoke case ran but failed' $hFailFix
+        $failLine = ($res.Out -split "`r?`n" | Where-Object { $_ -match 'FAIL smoke' } | Select-Object -Last 1)
+        $last = Get-LastLine ([string]$failLine)
+        if ($last) { Write-Host ("      The harness said: {0}" -f $last) }
     } else {
+        # Exit 2: the harness refused to run, and its last line is the reason.
         Fail 'Harness' 'smoke case did not pass' $hFix
         $last = Get-LastLine $res.Out
         if ($last) { Write-Host ("      The harness said: {0}" -f $last) }
