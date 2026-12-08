@@ -7,6 +7,10 @@ import sys
 WRITE_WORDS = ("INSERT", "UPDATE", "DELETE", "REPLACE", "CREATE", "DROP", "ALTER",
                "ATTACH", "DETACH", "PRAGMA", "VACUUM")
 
+# A quoted string ('...') or a quoted name ("...", `...`, [...]). '' "" and ``
+# inside them are escaped quotes; brackets have no escape.
+QUOTED = r"""'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]"""
+
 
 def block(reason):
     """Stop the tool call. Claude reads the reason, so say what to fix."""
@@ -29,9 +33,9 @@ def main():
     #
     # 1. Strip `--` and `/* */` comments, so nothing hidden in them can
     #    change the checks that follow. One left-to-right pass keeps quoted
-    #    strings whole, so a '/*' inside a string is text, not a comment.
-    #    An unclosed /* runs to the end, as in SQLite.
-    sql = re.sub(r"('(?:[^']|'')*')|--[^\n]*|/\*.*?(?:\*/|\Z)",
+    #    strings and quoted names whole, so a '/*' or "--" inside them is
+    #    text, not a comment. An unclosed /* runs to the end, as in SQLite.
+    sql = re.sub("(" + QUOTED + r")|--[^\n]*|/\*.*?(?:\*/|\Z)",
                  lambda match: match.group(1) or " ", query, flags=re.DOTALL).strip()
 
     # 2. Allow one statement only (no `;` before the end).
@@ -57,8 +61,10 @@ def main():
     if re.search(r"\braw_readings\b", sql, re.IGNORECASE):
         return block("raw_readings is off limits: use get_readings for one shipment's readings.")
 
-    # 6. It must have a WHERE or a LIMIT.
-    if not re.search(r"\b(WHERE|LIMIT)\b", sql, re.IGNORECASE):
+    # 6. It must have a WHERE or a LIMIT outside strings and quoted names:
+    #    SELECT 'WHERE' or AS "LIMIT" doesn't count.
+    unquoted = re.sub(QUOTED, " ", sql)
+    if not re.search(r"\b(WHERE|LIMIT)\b", unquoted, re.IGNORECASE):
         return block("Add a WHERE or a LIMIT so the query doesn't return a whole table.")
     return 0
 
