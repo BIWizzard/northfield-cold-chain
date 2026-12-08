@@ -1,4 +1,4 @@
-"""Check the project settings and the subagent files that go with them."""
+"""Check the project settings and the subagent and skill files that go with them."""
 
 import json
 from pathlib import Path
@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = ROOT / ".claude/settings.json"
 TEMPLATE = ROOT / "templates/AGENT.md"
 LANE_INVESTIGATOR = ROOT / ".claude/agents/lane-investigator.md"
+CARRIER_NOTES_RULE = ".claude/rules/carrier-notes.md"
+NOTE_SKILLS = [ROOT / ".claude/skills/shipment-lookup/SKILL.md", ROOT / ".claude/skills/excursion-assessment/SKILL.md"]
 READ_ONLY_TOOLS = {"Read", "Grep", "Glob"}
 WAREHOUSE = "mcp__northfield-warehouse"
 CURATED_TOOLS = {"get_shipment", "list_shipments", "get_readings", "list_carriers", "list_lanes"}
@@ -66,11 +68,9 @@ class SettingsTests(unittest.TestCase):
                 with self.subTest(list=name, rule=rule):
                     self.assertNotIn("python3", rule)
 
-    def test_curated_warehouse_tools_are_allowed(self):
-        allowed = set(self.permissions.get("allow", []))
-        for tool in sorted(CURATED_TOOLS):
-            with self.subTest(tool=tool):
-                self.assertIn(f"{WAREHOUSE}__{tool}", allowed)
+    def test_only_curated_warehouse_tools_are_allowed(self):
+        allowed = {rule for rule in self.permissions.get("allow", []) if rule.startswith("mcp__")}
+        self.assertEqual(allowed, {f"{WAREHOUSE}__{tool}" for tool in CURATED_TOOLS})
 
     def test_run_sql_is_not_allowed(self):
         # A rule for the whole server, with or without `__*`, would allow run_sql too.
@@ -98,6 +98,15 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(fields.get("name"), "lane-investigator")
         self.assertEqual(tool_names(fields.get("tools", "")), READ_ONLY_TOOLS)
         self.assertEqual(fields.get("model"), "sonnet")
+
+
+class SkillTests(unittest.TestCase):
+    def test_note_skills_point_at_the_carrier_notes_rule(self):
+        # The rule loads by path only for the CSV, and the warehouse serves the same notes.
+        for path in NOTE_SKILLS:
+            with self.subTest(skill=path.parent.name):
+                self.assertIn(CARRIER_NOTES_RULE, path.read_text(encoding="utf-8"))
+        self.assertTrue((ROOT / CARRIER_NOTES_RULE).is_file())
 
 
 if __name__ == "__main__":
