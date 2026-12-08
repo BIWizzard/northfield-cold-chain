@@ -3,7 +3,12 @@
   "permissions": {
     "allow": [
       "Bash(python tools/excursion_check.py *)",
-      "PowerShell(python tools/excursion_check.py *)"
+      "PowerShell(python tools/excursion_check.py *)",
+      "mcp__northfield-warehouse__get_shipment",
+      "mcp__northfield-warehouse__list_shipments",
+      "mcp__northfield-warehouse__get_readings",
+      "mcp__northfield-warehouse__list_carriers",
+      "mcp__northfield-warehouse__list_lanes"
     ],
     "deny": [
       "Edit(/data/raw/**)",

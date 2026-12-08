@@ -11,6 +11,8 @@ SETTINGS = ROOT / ".claude/settings.json"
 TEMPLATE = ROOT / "templates/AGENT.md"
 LANE_INVESTIGATOR = ROOT / ".claude/agents/lane-investigator.md"
 READ_ONLY_TOOLS = {"Read", "Grep", "Glob"}
+WAREHOUSE = "mcp__northfield-warehouse"
+CURATED_TOOLS = {"get_shipment", "list_shipments", "get_readings", "list_carriers", "list_lanes"}
 
 
 def frontmatter(path):
@@ -63,6 +65,18 @@ class SettingsTests(unittest.TestCase):
             for rule in rules:
                 with self.subTest(list=name, rule=rule):
                     self.assertNotIn("python3", rule)
+
+    def test_curated_warehouse_tools_are_allowed(self):
+        allowed = set(self.permissions.get("allow", []))
+        for tool in sorted(CURATED_TOOLS):
+            with self.subTest(tool=tool):
+                self.assertIn(f"{WAREHOUSE}__{tool}", allowed)
+
+    def test_run_sql_is_not_allowed(self):
+        # A rule for the whole server, with or without `__*`, would allow run_sql too.
+        for rule in (WAREHOUSE, f"{WAREHOUSE}__*", f"{WAREHOUSE}__run_sql"):
+            with self.subTest(rule=rule):
+                self.assertNotIn(rule, self.permissions.get("allow", []))
 
 
 class AgentTests(unittest.TestCase):
