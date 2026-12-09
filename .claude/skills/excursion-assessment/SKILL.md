@@ -17,6 +17,8 @@ Decide whether one shipment had a temperature excursion, then recommend a dispos
 
 ## Output
 
+If you stopped because of an unknown ID, a duplicate ID, or a missing logger file, the disposition is hold: section 3 of the SOP holds any shipment that cannot be assessed. Lead with hold, then report what the script said and ask for another identifier or the missing file.
+
 Lead with the disposition (release, hold, or reject). Then give the shipment ID, product category, minutes out of range, and the allowance for that category. If an excursion's severity is a judgment call the SOP does not settle, say so and recommend escalating to the shift supervisor rather than choosing silently.
 
 ## References
