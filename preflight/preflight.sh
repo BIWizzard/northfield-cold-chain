@@ -62,7 +62,12 @@ fi
 # 3. Python. The labs, Lab 8's allow rule and the Module 3 hooks all call
 # "python", so only the "python" command counts. A stock macOS install from
 # python.org or Homebrew usually provides python3 but no python.
-py_fix="Install Python 3.10+ from https://www.python.org/downloads/ (or: brew install python)."
+# A terminal or VS Code that was already open keeps the PATH it started with,
+# and so does every Claude Code session inside it. Reload Window does not
+# reread the shell setup, so say to quit the app, not to reload it.
+nl=$'\n      '
+restart_note="After any PATH change, quit the terminal completely (Cmd+Q), and VS Code too if you use it: Reload Window is not enough. Open it again, run this script again, then start a new Claude Code session."
+py_fix="Install Python 3.10+ from https://www.python.org/downloads/ (or: brew install python).${nl}$restart_note"
 if command -v python >/dev/null 2>&1; then
   py_out=$(python --version 2>&1)
   py_ver=$(extract_version "$py_out")
@@ -74,8 +79,7 @@ if command -v python >/dev/null 2>&1; then
     fail "Python" "$py_out is older than 3.10" "$py_fix"
   fi
 elif command -v python3 >/dev/null 2>&1; then
-  nl=$'\n      '
-  py3_fix="The labs, hooks and permission rules all call python, not python3. Add a real python command (no admin rights needed):${nl}- Homebrew: add \"\$(brew --prefix python)/libexec/bin\" to the PATH in ~/.zshrc${nl}- python.org: mkdir -p ~/.local/bin && ln -s \"\$(command -v python3)\" ~/.local/bin/python${nl}  then add ~/.local/bin to the PATH in ~/.zshrc${nl}Then open a new terminal and run this script again.${nl}Do not use a shell alias (alias python=python3): hooks and Claude's own shell do not load aliases."
+  py3_fix="The labs, hooks and permission rules all call python, not python3. Add a real python command (no admin rights needed):${nl}- Homebrew: add \"\$(brew --prefix python)/libexec/bin\" to the PATH in ~/.zshrc${nl}- python.org: mkdir -p ~/.local/bin && ln -s \"\$(command -v python3)\" ~/.local/bin/python${nl}  then add ~/.local/bin to the PATH in ~/.zshrc${nl}$restart_note${nl}Do not use a shell alias (alias python=python3): hooks and Claude's own shell do not load aliases."
   fail "Python" "found python3 but no python command" "$py3_fix"
 else
   fail "Python" "python not found" "$py_fix"
@@ -97,7 +101,7 @@ if command -v claude >/dev/null 2>&1; then
     fail "Claude Code" "$c_out is below the minimum $min_version" "Update Claude Code: claude update"
   fi
 else
-  fail "Claude Code" "claude not found on the path" "Install or update Claude Code: https://code.claude.com/docs/en/setup"
+  fail "Claude Code" "claude not found on the path" "Install or update Claude Code: https://code.claude.com/docs/en/setup${nl}$restart_note"
 fi
 
 # 5. Sign-in
