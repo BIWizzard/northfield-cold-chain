@@ -190,7 +190,9 @@ def run_case(case, run_number, options):
            "passed": "false", "failed_graders": "", "duration_ms": "", "total_cost_usd": "",
            "input_tokens": "", "output_tokens": "", "cache_creation_tokens": "",
            "cache_read_tokens": "", "num_turns": ""}
-    worktree = Path(tempfile.mkdtemp(prefix=f"evals-{case['id']}-"))
+    # Keep the case ID out of the folder name: Claude sees its working folder, and an ID
+    # like lookup-ship-date-oct07 hints at the answer.
+    worktree = Path(tempfile.mkdtemp(prefix="evals-"))
     started = time.monotonic()
     try:
         with WORKTREE_LOCK:

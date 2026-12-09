@@ -197,6 +197,14 @@ class CallTest(HarnessTestCase):
                      if line.startswith("worktree ")]
         self.assertEqual(len(worktrees), 1, worktrees)
 
+    def test_the_worktree_folder_does_not_name_the_case(self):
+        self.run_harness()
+        for call in self.calls():
+            folder = Path(call["cwd"]).name
+            self.assertTrue(folder.startswith("evals-"), folder)
+            self.assertNotIn("alpha", folder)
+            self.assertNotIn("beta", folder)
+
     def test_cases_come_from_head(self):
         self.write_case("beta", case("beta", "lookup", "HOLD changed in HEAD",
                                      [{"type": "contains", "value": "Hold"}]))
