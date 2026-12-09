@@ -29,6 +29,15 @@
             "command": "python \"${CLAUDE_PROJECT_DIR}/hooks/claim_guard.py\""
           }
         ]
+      },
+      {
+        "matcher": "mcp__northfield-warehouse__run_sql",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/hooks/sql_guard.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
