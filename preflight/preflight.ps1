@@ -60,8 +60,13 @@ if (-not $gitOut) {
 }
 
 # 3. Python
+# A terminal or VS Code window that was already open keeps the PATH it started
+# with, and so does every Claude Code session inside it. Reload Window does not
+# pick up a new PATH, so say to close the app, not to reload it.
+$nl = "`n      "
+$restartNote = 'After any PATH change, close every terminal window, and VS Code too if you use it (File > Exit): Reload Window is not enough. Open it again, run this script again, then start a new Claude Code session.'
 $pyPath = Find-Cmd 'python'
-$pyFix = 'Install Python 3.10+ from https://www.python.org/downloads/ and turn off the App Execution Aliases for python.exe and python3.exe (Settings > Apps > Advanced app settings > App execution aliases).'
+$pyFix = 'Install Python 3.10+ from https://www.python.org/downloads/ and turn off the App Execution Aliases for python.exe and python3.exe (Settings > Apps > Advanced app settings > App execution aliases).' + $nl + $restartNote
 if (-not $pyPath) {
     Fail 'Python' 'python not found on the path' $pyFix
 } elseif ($pyPath -like '*\WindowsApps\*') {
@@ -78,7 +83,7 @@ if (-not $pyPath) {
 $claudePath = Find-Cmd 'claude'
 $claudeOK = $false
 if (-not $claudePath) {
-    Fail 'Claude Code' 'claude not found on the path' 'Install or update Claude Code: https://code.claude.com/docs/en/setup'
+    Fail 'Claude Code' 'claude not found on the path' ('Install or update Claude Code: https://code.claude.com/docs/en/setup' + $nl + $restartNote)
 } else {
     $cOut = (& claude --version | Out-String).Trim()
     $cVer = Get-VersionFrom $cOut
