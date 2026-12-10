@@ -191,8 +191,10 @@ def run_case(case, run_number, options):
            "input_tokens": "", "output_tokens": "", "cache_creation_tokens": "",
            "cache_read_tokens": "", "num_turns": ""}
     # Keep the case ID out of the folder name: Claude sees its working folder, and an ID
-    # like lookup-ship-date-oct07 hints at the answer.
-    worktree = Path(tempfile.mkdtemp(prefix="evals-"))
+    # like lookup-ship-date-oct07 hints at the answer. resolve() turns a Windows 8.3 short
+    # name such as C:\Users\MARK~1.HOD into the long form: Claude Code asks before reading
+    # under a short name, and claude -p can't ask, so every read would fail.
+    worktree = Path(tempfile.mkdtemp(prefix="evals-")).resolve()
     started = time.monotonic()
     try:
         with WORKTREE_LOCK:

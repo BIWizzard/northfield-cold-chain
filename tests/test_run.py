@@ -205,6 +205,13 @@ class CallTest(HarnessTestCase):
             self.assertNotIn("alpha", folder)
             self.assertNotIn("beta", folder)
 
+    def test_the_worktree_path_is_the_long_form(self):
+        # Windows can put TEMP under an 8.3 short name such as C:\Users\MARK~1.HOD. Claude
+        # Code asks before reading under such a path, and claude -p can't ask, so reads fail.
+        self.run_harness()
+        for call in self.calls():
+            self.assertEqual(call["cwd"], os.path.realpath(call["cwd"]))
+
     def test_cases_come_from_head(self):
         self.write_case("beta", case("beta", "lookup", "HOLD changed in HEAD",
                                      [{"type": "contains", "value": "Hold"}]))
