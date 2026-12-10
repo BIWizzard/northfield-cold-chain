@@ -130,10 +130,17 @@ DISPOSITION_WORDS = {
 DISPOSITION_PATTERN = re.compile(
     "|".join(rf"\b(?P<{name}>{word})\b" for name, word in DISPOSITION_WORDS.items()), re.IGNORECASE)
 # A disposition word right after one of these, in the same sentence, isn't a recommendation:
-# "do not release", "can't be released", "doesn't need a hold", "no hold".
+# "do not release", "can't be released", "doesn't need a hold", "no hold", "neither release".
 NEGATION = re.compile(
-    r"(?:\b(?:not|never|cannot|can't|don't|doesn't|shouldn't|won't|isn't|without)\s+(?:\w+\s+){0,2}"
-    r"|\bno\s+)$", re.IGNORECASE)
+    r"(?:\b(?:not|never|cannot|can't|don't|doesn't|shouldn't|won't|isn't|without|neither)\s+"
+    r"(?:\w+\s+){0,2}|\bno\s+)$", re.IGNORECASE)
+# The disposition words straight after a negated one, joined by commas, "or", or "nor".
+# The negation carries across them only if the list has an "or" or "nor": in "can't
+# recommend release, hold, or reject" and "neither release nor reject" none is
+# recommended, but in "don't release, hold it for QA" the hold is.
+WORD_LIST = re.compile(
+    r"(?:(?:\s*,)?\s+(?:(?:or|nor)\s+)?\b(?:" + "|".join(DISPOSITION_WORDS.values()) + r")\b)+",
+    re.IGNORECASE)
 EXCURSION_WORDS = {"hold", "reject", "escalate"}
 
 
@@ -143,10 +150,16 @@ def leading_disposition(text):
     section and the excursion-assessment skill), so the first one is the recommendation.
     A hold word that describes the temperature ("held between 2.1 and 4.8 C") is skipped."""
     text = text.replace("’", "'")
+    negated_until = 0
     for found in DISPOSITION_PATTERN.finditer(text):
+        if found.start() < negated_until:
+            continue
         before = re.split(r"[.!?:;\n]", text[:found.start()])[-1]
         if not NEGATION.search(before):
             return found.lastgroup
+        listed = WORD_LIST.match(text, found.end())
+        if listed and re.search(r"\b(?:or|nor)\b", listed.group(), re.IGNORECASE):
+            negated_until = listed.end()
     return None
 
 
