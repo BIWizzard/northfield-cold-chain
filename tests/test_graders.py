@@ -96,6 +96,25 @@ class DispositionTest(unittest.TestCase):
         self.assertTrue(self.check("excursion", "SHP-0187 can't be released: it's an excursion. "
                                                 "Recommend hold for QA review."))
 
+    def test_excursion_fails_when_a_negated_or_list_names_no_choice(self):
+        self.assertFalse(self.check("excursion", "I can't recommend release or reject without "
+                                                 "the logger data."))
+
+    def test_excursion_fails_when_a_negated_comma_list_names_no_choice(self):
+        self.assertFalse(self.check("excursion", "I can't recommend release, hold, or reject."))
+
+    def test_neither_nor_names_no_choice(self):
+        text = "Neither release nor reject is supportable yet."
+        self.assertFalse(self.check("release", text))
+        self.assertFalse(self.check("excursion", text))
+
+    def test_a_comma_alone_does_not_carry_the_negation(self):
+        self.assertTrue(self.check("hold", "Don't release, hold it for QA review."))
+
+    def test_a_negated_list_ends_at_the_sentence(self):
+        self.assertTrue(self.check("hold", "I can't recommend release or reject. Hold it and "
+                                           "ask for the logger file."))
+
     def test_excursion_fails_on_release(self):
         self.assertFalse(self.check("excursion", "Release. 0 minutes out of range."))
 
