@@ -38,7 +38,7 @@ You complete two hooks in `hooks/`:
 
 A call the claim guard blocks never runs, so it never appears in `audit.jsonl`. The log records what happened; the guard decides what's allowed to happen.
 
-Once both hooks pass the harness (next section), merge this `"hooks"` value into your existing `.claude/settings.json`. Keep `$schema` and any permission rules you've added; replace only `"hooks"`.
+Once both hooks pass the harness (next section), merge the three events below into `"hooks"` in your existing `.claude/settings.json`. Keep `$schema`, any permission rules you've added, and any event already under `"hooks"`, such as a `Stop` hook for `hooks/lab_metrics.py`. Don't replace the whole `"hooks"` value.
 
 ```json
 {
@@ -90,7 +90,7 @@ A few things in there are easy to get wrong:
 
 To check the hooks loaded:
 
-- **Terminal:** `/hooks` lists the hooks Claude Code loaded. All three should show up after you save.
+- **Terminal:** `/hooks` lists the hooks Claude Code loaded. `PreToolUse`, `PostToolUse` and `PostToolUseFailure` should show up after you save, plus `Stop` if you kept it.
 - **VS Code or Desktop:** `/hooks` isn't available there. Ask Claude to run any command, such as `python --version`, and check that `audit.jsonl` gained a line.
 
 ## Test a hook before you try it live
