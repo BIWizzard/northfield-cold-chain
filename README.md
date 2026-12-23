@@ -46,6 +46,7 @@ Then open http://127.0.0.1:8765 in your browser. If something else is using port
 | `hooks/` | Two hook stubs you complete in Lab 7, and a harness that tests them without a Claude session. |
 | `evals/` | The Lab 12 judge: `judge.py` runs a model over eight claim drafts in `evals/judge/drafts/` and measures how often it agrees with your scores in `evals/judge/human_scores.csv`. The rubric is `evals/judge/rubric.md`. |
 | `tests/` | Tests for the excursion check you build in Lab 3, plus tests for the mock claim tool, the hook harness, the app, the settings and subagent files, and the judge. |
+| `setup/` | The Week 3 team setup script, `team_fork.py`, and the issues it adds to your team's fork. You run it at the start of Day 9. |
 | `CLAUDE.md` | Project instructions for Claude. You complete it in Lab 2. |
 | `.claude/settings.json` | Project settings: permission rules and hooks. It starts empty, and you fill it in during Modules 3 and 4. |
 | `.claude/settings.md` | A guide to `settings.json`, with the hook wiring you paste in during Lab 7 and notes on writing permission rules for Lab 8. |
