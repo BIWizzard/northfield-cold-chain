@@ -38,10 +38,12 @@ Then open http://127.0.0.1:8765 in your browser. If something else is using port
 | `data/reference/` | Shipments, carriers, and lanes |
 | `data/sop/thresholds.json` | Temperature limits for each product category. The only place limits are defined. |
 | `data/sop/cold-chain-sop.md` | The desk's SOP in prose. You use it in Module 2. |
+| `knowledge/` | The desk's knowledge bundle for Week 3. Start with `knowledge/README.md`. |
 | `app/` | The Northfield app: a local web view of the shipments and logger readings. Run it with `python app/serve.py`. |
 | `templates/SKILL.md` | A starting template for the skills you write in Module 2. |
 | `templates/AGENT.md` | A starting template for the subagent you write in Module 4. |
 | `tools/carrier_claim_api.py` | A mock carrier claim API. It files nothing real and doesn't check evidence. |
+| `tools/validate_bundle.py` | Checks the documents in `knowledge/` for missing frontmatter, broken links, and duplicate IDs. |
 | `claims/` | Claim payloads, one per shipment. The mock records what it filed in `claims/submitted.jsonl`. |
 | `hooks/` | Two hook stubs you complete in Lab 7, and a harness that tests them without a Claude session. |
 | `evals/` | The Lab 12 judge: `judge.py` runs a model over eight claim drafts in `evals/judge/drafts/` and measures how often it agrees with your scores in `evals/judge/human_scores.csv`. The rubric is `evals/judge/rubric.md`. |

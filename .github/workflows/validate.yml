@@ -1,0 +1,22 @@
+name: Validate the knowledge bundle
+
+on:
+  pull_request:
+    paths:
+      - "knowledge/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check the documents this pull request changes
+        shell: bash
+        run: |
+          git diff -z --name-only --diff-filter=d HEAD^1 -- 'knowledge/*.md' |
+            xargs -0 -r python3 tools/validate_bundle.py
