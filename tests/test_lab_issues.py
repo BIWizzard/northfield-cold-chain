@@ -1,4 +1,4 @@
-"""Tests for the Lab 21 issues in setup/issues/lab-21/. The notes must match data/reference/."""
+"""Tests for the lab issues in setup/issues/. The Lab 21 notes must match data/reference/."""
 
 from collections import Counter
 import contextlib
@@ -6,6 +6,7 @@ import csv
 import importlib.util
 import io
 from pathlib import Path
+import re
 import unittest
 from unittest import mock
 
@@ -106,8 +107,68 @@ class Lab21FactsTest(unittest.TestCase):
                 self.assertEqual([shipment for shipment in ids if counts[shipment] > 1], [])
 
 
-class Lab21PostingTest(unittest.TestCase):
-    def test_setup_script_posts_all_six(self):
+class Lab22Test(unittest.TestCase):
+    CHANGE = re.compile(r"change line (\d+) of `(knowledge/[^`]+\.md)` to this text: `([^`]+)`")
+
+    def test_two_complete_issues_for_each_value(self):
+        issues = [team_fork.read_issue(path) for path in team_fork.issue_files("lab-22")]
+        self.assertEqual([title for title, _ in issues],
+                         [f"[Lab 22] Value {value}, {order}" for value in range(1, 6) for order in ("first", "second")])
+        places, changes, quotes = [], set(), set()
+        for title, body in issues:
+            with self.subTest(title):
+                [(line, document, text)] = self.CHANGE.findall(body)
+                [quote] = re.findall(r"^> (.+)$", body.partition("## Source\n")[2], re.MULTILINE)
+                self.assertIn(re.search(r"\d+(\.\d)?", text)[0], quote)
+                for part in ("`team/w3-team`", "`--no-track`", "`.github/pull_request_template.md`"):
+                    self.assertIn(part, body)
+                places.append((document, line))
+                changes.add((document, text))
+                quotes.add(quote)
+        self.assertEqual(places[::2], places[1::2])
+        self.assertEqual([len(set(places)), len(changes), len(quotes)], [5, 10, 10])
+
+
+class Lab23Test(unittest.TestCase):
+    FIXES = ["01-lookup.md", "02-carrier-id.md", "03-frozen-limit.md", "04-lane-link.md", "05-logger-link.md"]
+    CONVERSIONS = [f"{number + 5:02}-convert-{number}.md" for number in range(1, 6)]
+    FIELDS = ("id", "type", "title", "owner", "updated", "related")
+
+    def issue(self, name):
+        return team_fork.read_issue(team_fork.ISSUES / "lab-23" / name)
+
+    def test_the_ten_issues(self):
+        self.assertEqual([path.name for path in team_fork.issue_files("lab-23")], self.FIXES + self.CONVERSIONS)
+
+    def test_every_issue_asks_for_a_source_and_a_check(self):
+        for name in self.FIXES + self.CONVERSIONS:
+            with self.subTest(name):
+                _, body = self.issue(name)
+                for part in ("`team/w3-team`", "`--no-track`", "In that worktree, run", "python tools/validate_bundle.py",
+                             "`.github/pull_request_template.md`", "source"):
+                    self.assertIn(part, body)
+
+    def test_the_carrier_issue_asks_for_the_index_and_the_full_check(self):
+        _, body = self.issue("02-carrier-id.md")
+        self.assertIn("`knowledge/index.md`", body)
+        self.assertIn("full check: `python tools/validate_bundle.py`", body)
+
+    def test_conversion_issues_differ_only_in_their_number(self):
+        issues = [self.issue(name) for name in self.CONVERSIONS]
+        self.assertEqual([title for title, _ in issues],
+                         [f"[Lab 23] Convert a Lab 21 document, {number} of 5" for number in range(1, 6)])
+        self.assertEqual(len({body for _, body in issues}), 1)
+        for field in self.FIELDS:
+            self.assertIn(f"`{field}`", issues[0][1])
+
+
+class PostingTest(unittest.TestCase):
+    def test_setup_script_posts_every_issue(self):
+        for folder, count in (("lab-21", 6), ("lab-22", 10), ("lab-23", 10)):
+            with self.subTest(folder):
+                self.check_posting(folder, count)
+
+    def check_posting(self, folder, count):
         posted = []
 
         def run(args, input=None):
@@ -117,14 +178,14 @@ class Lab21PostingTest(unittest.TestCase):
             posted.append((args[args.index("--title") + 1], input))
             return f"https://github.com/owner/repo/issues/{len(posted)}\n"
 
+        name = team_fork.set_name(folder)
         with mock.patch.object(team_fork, "run", run), contextlib.redirect_stdout(io.StringIO()):
-            urls = team_fork.add_issues("owner/repo", "Lab 21", team_fork.issue_files("lab-21"))
-        self.assertEqual(urls, [f"https://github.com/owner/repo/issues/{number}" for number in range(1, 7)])
-        self.assertEqual(len({title for title, _ in posted}), 6)
+            urls = team_fork.add_issues("owner/repo", name, team_fork.issue_files(folder))
+        self.assertEqual(urls, [f"https://github.com/owner/repo/issues/{number}" for number in range(1, count + 1)])
+        self.assertEqual(len({title for title, _ in posted}), count)
         for title, body in posted:
-            with self.subTest(title):
-                self.assertTrue(title.startswith("[Lab 21] "))
-                self.assertTrue(body)
+            self.assertTrue(title.startswith(f"[{name}] "), title)
+            self.assertTrue(body, title)
 
 
 class Lab21FilesTest(unittest.TestCase):
