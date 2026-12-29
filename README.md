@@ -42,6 +42,7 @@ Then open http://127.0.0.1:8765 in your browser. If something else is using port
 | `app/` | The Northfield app: a local web view of the shipments and logger readings. Run it with `python app/serve.py`. |
 | `templates/SKILL.md` | A starting template for the skills you write in Module 2. |
 | `templates/AGENT.md` | A starting template for the subagent you write in Module 4. |
+| `templates/knowledge-lookup/SKILL.md` | A starting template for the `knowledge-lookup` skill you write in Module 9. |
 | `tools/carrier_claim_api.py` | A mock carrier claim API. It files nothing real and doesn't check evidence. |
 | `tools/validate_bundle.py` | Checks the documents in `knowledge/` for missing frontmatter, broken links, and duplicate IDs. |
 | `claims/` | Claim payloads, one per shipment. The mock records what it filed in `claims/submitted.jsonl`. |

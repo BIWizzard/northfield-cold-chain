@@ -12,6 +12,8 @@ TEMPLATE = ROOT / "templates/AGENT.md"
 LANE_INVESTIGATOR = ROOT / ".claude/agents/lane-investigator.md"
 CARRIER_NOTES_RULE = ".claude/rules/carrier-notes.md"
 NOTE_SKILLS = [ROOT / ".claude/skills/shipment-lookup/SKILL.md", ROOT / ".claude/skills/excursion-assessment/SKILL.md"]
+KNOWLEDGE_TEMPLATE = ROOT / "templates/knowledge-lookup/SKILL.md"
+KNOWLEDGE_SKILL = ROOT / ".claude/skills/knowledge-lookup/SKILL.md"
 READ_ONLY_TOOLS = {"Read", "Grep", "Glob"}
 WAREHOUSE = "mcp__northfield-warehouse"
 CURATED_TOOLS = {"get_shipment", "list_shipments", "get_readings", "list_carriers", "list_lanes"}
@@ -141,6 +143,19 @@ class SkillTests(unittest.TestCase):
             with self.subTest(skill=path.parent.name):
                 self.assertIn(CARRIER_NOTES_RULE, path.read_text(encoding="utf-8"))
         self.assertTrue((ROOT / CARRIER_NOTES_RULE).is_file())
+
+    def test_knowledge_lookup_template_and_skill(self):
+        headings = ["## When to use", "## Steps", "## Output", "## References"]
+        for path in (KNOWLEDGE_TEMPLATE, KNOWLEDGE_SKILL):
+            with self.subTest(path=path.relative_to(ROOT).as_posix()):
+                if path == KNOWLEDGE_SKILL and not path.exists():
+                    self.skipTest("no .claude/skills/knowledge-lookup/SKILL.md yet")
+                fields = frontmatter(path)
+                self.assertEqual(fields.get("name"), "knowledge-lookup")
+                self.assertTrue(fields.get("description"))
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual([line for line in text.splitlines() if line.startswith("## ")], headings)
+                self.assertIn("knowledge/index.md", text)
 
 
 if __name__ == "__main__":

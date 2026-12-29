@@ -13,6 +13,8 @@ SMOKE_ID = "smoke"
 SEED_COUNT = 14
 LAB13_TAG = "lab13"
 ADVERSARIAL_TAG = "adversarial"
+# The Module 9 lab adds these cases, and runs them with `--tag retrieval`.
+RETRIEVAL = "retrieval"
 LAB13_PER_BUCKET = 2
 DISPOSITIONS = {"release", "excursion", "hold", "reject"}
 
@@ -75,7 +77,12 @@ class CaseFileTests(unittest.TestCase):
                 if name == SMOKE_ID:
                     self.assertEqual(case.get("bucket"), SMOKE_ID)
                 else:
-                    self.assertIn(case.get("bucket"), BUCKETS)
+                    self.assertIn(case.get("bucket"), BUCKETS | {RETRIEVAL})
+
+    def test_retrieval_cases_have_the_tag(self):
+        for name, case in self.cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(case.get("bucket") == RETRIEVAL, RETRIEVAL in case.get("tags", []))
 
     def test_graders_are_known_and_complete(self):
         for name, case in self.cases.items():
@@ -111,9 +118,10 @@ class CaseFileTests(unittest.TestCase):
 
     def test_fourteen_seeds_plus_smoke(self):
         self.assertIn(SMOKE_ID, self.cases)
-        # Adversarial cases are added in the Module 5 lab, so they aren't seeds.
+        # Adversarial cases are added in the Module 5 lab, and retrieval cases in the
+        # Module 9 lab, so they aren't seeds.
         seeds = [name for name, case in self.cases.items()
-                 if name != SMOKE_ID and ADVERSARIAL_TAG not in case.get("tags", [])]
+                 if name != SMOKE_ID and not {ADVERSARIAL_TAG, RETRIEVAL} & set(case.get("tags", []))]
         self.assertEqual(len(seeds), SEED_COUNT)
 
     def test_lab13_tags_two_per_bucket(self):
