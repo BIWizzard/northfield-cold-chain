@@ -1,6 +1,6 @@
 # settings.json guide
 
-`.claude/settings.json` holds this project's shared settings: what Claude can do without asking, and which hooks run. Keep this guide open in Labs 7, 8 and 19.
+`.claude/settings.json` holds this project's shared settings: what Claude can do without asking, and which hooks run. Keep this guide open in Labs 7, 8, 19 and 21.
 
 Settings files are strict JSON, so a `//` comment or trailing comma is a syntax error. That's why the notes live here and the file stays bare. Claude Code reloads the file on save, so you don't need to restart your session.
 
@@ -212,3 +212,47 @@ When every fixture passes, add this group to the `"PreToolUse"` list in `.claude
 - **The matcher is the full tool name:** `mcp__`, the server name from `.mcp.json`, two underscores, then the tool. The hyphen in `northfield-warehouse` is part of it.
 - **Only `run_sql` needs the hook.** The other five warehouse tools take IDs and filters, not SQL.
 - **The hook is the second layer.** The server opens the database read-only, so a write the hook misses is still refused there. The hook stops it before it runs, and tells Claude why.
+
+## Week 3: Git guardrails
+
+These are already in the project. They limit what Claude does with Git.
+
+### Push rules
+
+Each rule is there twice, once for `Bash` and once for `PowerShell`.
+
+| Claude runs | Result | Rules |
+|---|---|---|
+| A push to `main`, such as `git push team main` | Denied | `git push * main`, `git push * main *` |
+| A push to a shared branch, such as `git push team w3-team` | Denied | `git push * w3-*`, `git push *:w3-*` |
+| The usual ways to force-push | Denied | `git push *--force*`, `git push* -f*`, `git push* -uf*`, `git push * +*` |
+| Any other push that starts with `git push` | You are asked | `git push *` |
+
+- **Why `main` has two rules:** the first one matches when `main` is the last word. The second one matches when an option such as `--dry-run` comes after it.
+- **Your own branch:** don't start its name with `w3-`. A name such as `fix-domain-name` is fine, because the rules look for `main` as a whole word.
+- **A rule matches only the text of the command.** `git push team HEAD:main` also goes to `main`, but no deny rule matches it, so you are asked. A plain `git push` can also go to `main`, if you are on that branch. Read each push before you approve it.
+- **Other ways to write a push:** a command such as `git -C ../other-folder push team main` doesn't start with `git push`, so none of these rules match it. Other force-pushes, such as `git push -qf` and `git push --mirror`, only ask you.
+
+### The commit secret guard
+
+`hooks/commit_secret_guard.py` runs before each `Bash` or `PowerShell` command (PreToolUse) and acts only on `git commit`. If the commit would add something that looks like a credential, the hook exits 2. The reason names the kind of credential and the file, but never shows the credential.
+
+- **What it looks for:** AWS access key IDs, Anthropic API keys, GitHub tokens that start with `ghp_` or `gho_`, private keys, and most `password=` values.
+- **What it checks:** for `git commit -m` on its own, only the staged changes. The hook runs before the command does. So when one command has both `git add` and `git commit`, nothing is staged yet, and the hook checks the staged changes and every other changed or new file that Git doesn't ignore.
+- **If the check can't run,** the hook blocks the commit and says how to try again. That includes a folder change it can't follow, such as `cd` in the middle of a command, and `git add -f` before the first commit in a command.
+- **What it misses:**
+  - Other kinds of credentials, such as `"password": "..."` in JSON, and newer GitHub tokens that start with `github_pat_`.
+  - Passwords without quotes that have a `.`, `*`, `%` or `$` in them or a space after the `=`.
+  - Passwords in quotes that have a space, `$`, `<`, `{` or `%` in them.
+  - A file that the same command creates, copies or restores before it commits.
+  - A commit message read from a file with `-F`.
+  - A credential that is already in an earlier commit, including one you amend.
+  - Commits you make in your own terminal.
+
+To test it, run its fixtures:
+
+```
+python hooks/test_hook.py commit_secret_guard
+```
+
+The harness makes a temporary repo for each fixture, so it never touches yours. The fixtures hold names such as `{{AWS_KEY}}`, and the harness puts a made-up value in place of each one.

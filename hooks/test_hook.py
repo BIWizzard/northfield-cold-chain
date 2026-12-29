@@ -2,9 +2,11 @@
 
 import argparse
 from datetime import datetime
+import functools
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +23,63 @@ SEED_RECORD = {
     "tool_use_id": "seed", "summary": "an earlier record that must survive",
 }
 SEED_LINE = json.dumps(SEED_RECORD)
+
+# The files in fixtures/secrets/ hold these names, never anything shaped like a
+# credential. The harness puts a made-up value in place of each name.
+FAKE_CREDENTIALS = {
+    "{{AWS_KEY}}": "AKIA" + "EXAMPLE1" * 2,
+    "{{ANTHROPIC_KEY}}": "sk-ant-" + "made-up-" * 4,
+    "{{GITHUB_GHP}}": "ghp_" + "madeup" * 6,
+    "{{GITHUB_GHO}}": "gho_" + "madeup" * 6,
+    "{{PRIVATE_KEY}}": "-----BEGIN " + "RSA PRIVATE KEY-----",
+    "{{PASSWORD}}": "password=" + "made-up-value",
+}
+
+
+def read_fixture(path):
+    text = path.read_text(encoding="utf-8")
+    for name, value in FAKE_CREDENTIALS.items():
+        text = text.replace(name, value)
+    return json.loads(text)
+
+
+def git_env():
+    """An environment where Git ignores this laptop's settings and any other repo."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    who = {f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER")
+           for key, value in (("NAME", "Fixture"), ("EMAIL", "fixture@example.com"))}
+    return env | who | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+@functools.cache
+def start_repo():
+    """A temporary repo with one commit. Making it is slow, so each fixture copies it."""
+    folder = tempfile.TemporaryDirectory(prefix="hook-test-", ignore_cleanup_errors=True)
+    run_git(folder.name, "init", "--quiet", "--template=")
+    run_git(folder.name, "commit", "--quiet", "--allow-empty", "--message", "Start")
+    return folder  # the cache keeps it until the harness exits
+
+
+def run_git(repo, *args):
+    subprocess.run(["git", *args], cwd=repo, env=git_env(), check=True, capture_output=True, timeout=30)
+
+
+def make_repo(repo, fixture):
+    """Make a repo with the fixture's staged and unstaged files."""
+    shutil.copytree(start_repo().name, repo)
+    for part in ("staged", "unstaged"):
+        for name, text in fixture.get(part, {}).items():
+            (repo / name).write_text(text, encoding="utf-8")
+        if part == "staged" and part in fixture:
+            run_git(repo, "add", ".")
+
+
+def reason_result(fixture, stderr):
+    """Return a failure reason, or an empty string if the hook gave the right reason."""
+    if any(value.removeprefix("password=") in stderr for value in FAKE_CREDENTIALS.values()):
+        return "the reason shows the credential"
+    missing = [text for text in fixture.get("expect_reason", []) if text not in stderr]
+    return f"the reason doesn't say {missing}" if missing else ""
 
 
 def audit_result(project, event):
@@ -67,14 +126,19 @@ def audit_result(project, event):
 
 def run_fixture(hook_name, hook_path, fixture, project):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project.resolve()))
-    expected_exit = fixture["expect_exit"] if hook_name in ("claim_guard", "sql_guard") else 0
+    event = fixture["event"]
+    expected_exit = 0 if hook_name == "audit_log" else fixture["expect_exit"]
     expected = f"exit {expected_exit}"
     if hook_name == "audit_log":
         expected += " and one valid audit record appended"
         (project / "audit.jsonl").write_text(SEED_LINE + "\n", encoding="utf-8")
+    if hook_name == "commit_secret_guard":
+        env = git_env() | {"CLAUDE_PROJECT_DIR": env["CLAUDE_PROJECT_DIR"]}
+        make_repo(project / "repo", fixture)
+        event = dict(event, cwd=str(project / fixture.get("folder", "repo")))
     try:
         completed = subprocess.run(
-            [sys.executable, str(hook_path)], input=json.dumps(fixture["event"]),
+            [sys.executable, str(hook_path)], input=json.dumps(event),
             text=True, capture_output=True, env=env, timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -87,6 +151,10 @@ def run_fixture(hook_name, hook_path, fixture, project):
         problem = audit_result(project, fixture["event"])
         if problem:
             problems.append(problem)
+    if hook_name == "commit_secret_guard":
+        problem = reason_result(fixture, completed.stderr)
+        if problem:
+            problems.append(problem)
     if problems:
         stderr = repr(completed.stderr.strip()) if completed.stderr.strip() else "(empty)"
         return False, f"expected {expected}; actual {'; '.join(problems)}; stderr: {stderr}"
@@ -95,11 +163,11 @@ def run_fixture(hook_name, hook_path, fixture, project):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("hook", choices=("claim_guard", "audit_log", "sql_guard"))
+    parser.add_argument("hook", choices=("claim_guard", "audit_log", "sql_guard", "commit_secret_guard"))
     args = parser.parse_args(argv)
-    hook_dir = FIXTURES / ("sql" if args.hook == "sql_guard" else args.hook)
+    hook_dir = FIXTURES / {"sql_guard": "sql", "commit_secret_guard": "secrets"}.get(args.hook, args.hook)
     # Fixtures in plumbing/ already pass before Lab 7; they guard against regressions.
-    # sql_guard has no plumbing/ folder, so its fixtures print without headings.
+    # The other hooks have no plumbing/ folder, so their fixtures print without headings.
     groups = [("Lab 7 fixtures", sorted(hook_dir.glob("*.json"))),
               ("Plumbing fixtures (already pass; keep them passing)",
                sorted((hook_dir / "plumbing").glob("*.json")))]
@@ -114,10 +182,10 @@ def main(argv=None):
         if show_headings:
             print(f"== {heading} ==")
         for fixture_path in paths:
-            fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+            fixture = read_fixture(fixture_path)
             hook_path = ROOT / "hooks" / f"{args.hook}.py"
-            if args.hook == "audit_log":
-                with tempfile.TemporaryDirectory(prefix="audit-hook-") as directory:
+            if args.hook in ("audit_log", "commit_secret_guard"):
+                with tempfile.TemporaryDirectory(prefix="hook-test-") as directory:
                     success, detail = run_fixture(args.hook, hook_path, fixture, Path(directory))
             else:
                 success, detail = run_fixture(args.hook, hook_path, fixture, FIXTURES / "project")

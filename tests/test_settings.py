@@ -42,6 +42,13 @@ def command_patterns(rules, tool):
     return {match.group(1) for match in matches if match}
 
 
+def rule_matches(pattern, command):
+    """Match a command rule as https://code.claude.com/docs/en/permissions describes."""
+    if pattern.endswith(" *") and pattern.count("*") == 1 and command == pattern[:-2]:
+        return True
+    return re.fullmatch(".*".join(map(re.escape, pattern.split("*"))), command, re.DOTALL) is not None
+
+
 class SettingsTests(unittest.TestCase):
     def setUp(self):
         self.settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
@@ -77,6 +84,33 @@ class SettingsTests(unittest.TestCase):
         for rule in (WAREHOUSE, f"{WAREHOUSE}__*", f"{WAREHOUSE}__run_sql"):
             with self.subTest(rule=rule):
                 self.assertNotIn(rule, self.permissions.get("allow", []))
+
+    def test_push_rules(self):
+        # This checks the patterns, not Claude Code itself.
+        commands = {
+            "deny": ["team main", "origin main", "--dry-run team main", "team --dry-run main", "team main --dry-run",
+                     "-u team main", "team main 2>&1", "team w3-team", "team w3-team --dry-run", "team HEAD:w3-team",
+                     "--force", "-f", "--force-with-lease team car-04", "team car-04 --force", "team car-04 -f",
+                     "-uf team car-04", "-fu team car-04", "team +car-04"],
+            "ask": ["", "team car-04", "-u team car-04", "--dry-run team car-04", "-u team HEAD",
+                    "team fix-domain-name", "team main-index", "team my-main", "team feature/main-index",
+                    "team fix-w3-lane", "team half-finished",
+                    # Known gaps, listed in .claude/settings.md: these reach main, and no deny rule matches.
+                    "team HEAD:main", "team refs/heads/main"],
+        }
+        for expected, endings in commands.items():
+            for ending in endings:
+                command = f"git push {ending}".strip()
+                with self.subTest(command):
+                    found = next((name for name in ("deny", "ask", "allow")
+                                  if any(rule_matches(pattern, command)
+                                         for pattern in command_patterns(self.permissions[name], "Bash"))), None)
+                    self.assertEqual(found, expected)
+
+    def test_commit_secret_guard_runs_before_both_shells(self):
+        wired = {group["matcher"] for group in self.settings["hooks"]["PreToolUse"] for hook in group["hooks"]
+                 if hook["command"] == 'python "${CLAUDE_PROJECT_DIR}/hooks/commit_secret_guard.py"'}
+        self.assertEqual(wired, {"Bash|PowerShell"})
 
 
 class AgentTests(unittest.TestCase):

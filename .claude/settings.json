@@ -12,11 +12,29 @@
     ],
     "deny": [
       "Edit(/data/raw/**)",
-      "Read(/.env)"
+      "Read(/.env)",
+      "Bash(git push *--force*)",
+      "PowerShell(git push *--force*)",
+      "Bash(git push* -f*)",
+      "PowerShell(git push* -f*)",
+      "Bash(git push* -uf*)",
+      "PowerShell(git push* -uf*)",
+      "Bash(git push * +*)",
+      "PowerShell(git push * +*)",
+      "Bash(git push * main)",
+      "PowerShell(git push * main)",
+      "Bash(git push * main *)",
+      "PowerShell(git push * main *)",
+      "Bash(git push * w3-*)",
+      "PowerShell(git push * w3-*)",
+      "Bash(git push *:w3-*)",
+      "PowerShell(git push *:w3-*)"
     ],
     "ask": [
       "Bash(python tools/carrier_claim_api.py *)",
-      "PowerShell(python tools/carrier_claim_api.py *)"
+      "PowerShell(python tools/carrier_claim_api.py *)",
+      "Bash(git push *)",
+      "PowerShell(git push *)"
     ]
   },
   "hooks": {
@@ -27,6 +45,10 @@
           {
             "type": "command",
             "command": "python \"${CLAUDE_PROJECT_DIR}/hooks/claim_guard.py\""
+          },
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PROJECT_DIR}/hooks/commit_secret_guard.py\""
           }
         ]
       },
