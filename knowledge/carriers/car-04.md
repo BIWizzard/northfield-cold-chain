@@ -1,3 +1,12 @@
+---
+id: CAR-04
+type: carrier
+title: Brindlebrook Carriers
+owner: Cold-Chain Exception Desk
+updated: 2026-12-28
+related: [LN-03, LN-10]
+---
+
 # Brindlebrook Carriers
 
 Carrier ID: CAR-04.
@@ -12,5 +21,5 @@ These counts come from the files in `data/reference/`.
 
 ## Most used lanes
 
-- LN-03, Northfield Alder Glen Plant to Mapleford DC, 20 hours in transit
-- LN-10, Northfield Alder Glen Plant to Stonewillow DC, 40 hours in transit
+- [LN-03](../lanes/ln-03.md), Northfield Alder Glen Plant to Mapleford DC, 20 hours in transit
+- [LN-10](../lanes/ln-10.md), Northfield Alder Glen Plant to Stonewillow DC, 40 hours in transit

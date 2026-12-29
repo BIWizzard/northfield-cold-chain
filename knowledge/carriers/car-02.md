@@ -1,3 +1,12 @@
+---
+id: CAR-02
+type: carrier
+title: Bluefern Cold Transport
+owner: Cold-Chain Exception Desk
+updated: 2026-12-28
+related: [LN-09]
+---
+
 # Bluefern Cold Transport
 
 Carrier ID: CAR-02.
@@ -12,4 +21,4 @@ These counts come from the files in `data/reference/`.
 
 ## Most used lanes
 
-- LN-09, Northfield Cedar Hollow Plant to Briarhaven DC, 16 hours in transit
+- [LN-09](../lanes/ln-09.md), Northfield Cedar Hollow Plant to Briarhaven DC, 16 hours in transit

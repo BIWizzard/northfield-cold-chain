@@ -1,3 +1,12 @@
+---
+id: CAR-06
+type: carrier
+title: Westbridge Freight Lines
+owner: Cold-Chain Exception Desk
+updated: 2026-12-28
+related: [LN-05]
+---
+
 # Westbridge Freight Lines
 
 Carrier ID: CAR-06.
@@ -12,4 +21,4 @@ These counts come from the files in `data/reference/`.
 
 ## Most used lanes
 
-- LN-05, Northfield Willow Bend Plant to Stonewillow DC, 28 hours in transit
+- [LN-05](../lanes/ln-05.md), Northfield Willow Bend Plant to Stonewillow DC, 28 hours in transit

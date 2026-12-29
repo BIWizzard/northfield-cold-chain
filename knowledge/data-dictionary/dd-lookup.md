@@ -3,16 +3,19 @@ id: DD-LOOKUP
 type: data-dictionary
 title: Where to look up records
 owner: Cold-Chain Exception Desk
-updated: 2026-12-23
+updated: 2026-12-28
 related: [DD-SHIPMENTS, DD-CARRIERS, DD-LANES]
 ---
 
 # Where to look up records
 
-The desk looks up shipments, carriers, and lanes in the CSV exports in `data/reference/`. There is no database.
+The desk looks up shipments, carriers, and lanes in the Northfield warehouse, through the `northfield-warehouse` tools. It doesn't use the CSV files in `data/reference/` for lookups.
 
-- Shipments: `data/reference/shipments.csv`
-- Carriers: `data/reference/carriers.csv`
-- Lanes: `data/reference/lanes.csv`
+Source: the `shipment-lookup` skill.
 
-To find a shipment, open the CSV file and search for its ID.
+- One shipment, by ID: `get_shipment`
+- Shipments by carrier, lane, or date: `list_shipments`
+- Carrier names and IDs: `list_carriers`
+- Lane names and IDs: `list_lanes`
+
+The columns are described in [DD-SHIPMENTS](dd-shipments.md), [DD-CARRIERS](dd-carriers.md), and [DD-LANES](dd-lanes.md).

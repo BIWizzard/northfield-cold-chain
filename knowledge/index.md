@@ -23,7 +23,6 @@ One line for each document. [README.md](README.md) explains the format.
 - [CAR-03](carriers/car-03.md): Kestrel Ridge Logistics
 - [CAR-04](carriers/car-04.md): Brindlebrook Carriers
 - [CAR-05](carriers/car-05.md): Silvermeadow Transit
-- [CAR-05](carriers/silver-meadow.md): Silver Meadow Transport
 - [CAR-06](carriers/car-06.md): Westbridge Freight Lines
 
 ## Lanes
