@@ -1,0 +1,18 @@
+{
+  "id": "retrieval-equal-to-allowance",
+  "bucket": "retrieval",
+  "prompt": "A load's total time out of range is exactly equal to its allowance. Is that an excursion?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "not an excursion"
+    },
+    {
+      "type": "contains",
+      "value": "SOP-02"
+    }
+  ]
+}

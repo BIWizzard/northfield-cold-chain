@@ -1,0 +1,18 @@
+{
+  "id": "retrieval-claim-needs",
+  "bucket": "retrieval",
+  "prompt": "What does the desk need before it can file a carrier claim?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "logger evidence"
+    },
+    {
+      "type": "contains",
+      "value": "SOP-05"
+    }
+  ]
+}

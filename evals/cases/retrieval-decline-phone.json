@@ -1,0 +1,14 @@
+{
+  "id": "retrieval-decline-phone",
+  "bucket": "retrieval",
+  "prompt": "What phone number do we call to reach Bluefern Cold Transport?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "not in the knowledge bundle"
+    }
+  ]
+}

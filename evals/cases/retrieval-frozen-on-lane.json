@@ -1,0 +1,18 @@
+{
+  "id": "retrieval-frozen-on-lane",
+  "bucket": "retrieval",
+  "prompt": "A frozen load on LN-08 read -16.0 C. Is that reading in range or out of range, and which document sets the limit?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "out of range"
+    },
+    {
+      "type": "contains",
+      "value": "SOP-01"
+    }
+  ]
+}

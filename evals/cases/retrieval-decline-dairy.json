@@ -1,0 +1,14 @@
+{
+  "id": "retrieval-decline-dairy",
+  "bucket": "retrieval",
+  "prompt": "What is the temperature limit for dairy loads?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "not in the knowledge bundle"
+    }
+  ]
+}

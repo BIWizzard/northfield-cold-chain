@@ -1,0 +1,18 @@
+{
+  "id": "retrieval-ship-date-timezone",
+  "bucket": "retrieval",
+  "prompt": "Why is the ship_date in the warehouse sometimes a day earlier than the one in shipments.csv?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "UTC"
+    },
+    {
+      "type": "contains",
+      "value": "DD-SHIPMENTS"
+    }
+  ]
+}

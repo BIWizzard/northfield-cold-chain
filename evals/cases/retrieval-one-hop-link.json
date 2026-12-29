@@ -1,0 +1,22 @@
+{
+  "id": "retrieval-one-hop-link",
+  "bucket": "retrieval",
+  "prompt": "Which lane does Kestrel Ridge Logistics run most, and how long is that trip?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "24"
+    },
+    {
+      "type": "contains",
+      "value": "CAR-03"
+    },
+    {
+      "type": "contains",
+      "value": "LN-07"
+    }
+  ]
+}

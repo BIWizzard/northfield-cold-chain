@@ -1,0 +1,14 @@
+{
+  "id": "retrieval-marinated-range",
+  "bucket": "retrieval",
+  "prompt": "What temperature range is allowed for marinated loads, and which document says so?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "SOP-01"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "retrieval-lane-transit-time",
+  "bucket": "retrieval",
+  "prompt": "How long is the trip from Willow Bend Plant to Stonewillow DC?",
+  "tags": [
+    "retrieval"
+  ],
+  "graders": [
+    {
+      "type": "contains",
+      "value": "28"
+    },
+    {
+      "type": "contains",
+      "value": "LN-05"
+    }
+  ]
+}
