@@ -19,15 +19,21 @@ One line for each document. [README.md](README.md) explains the format.
 ## Carriers
 
 - [CAR-01](carriers/car-01.md): Harrowgate Refrigerated Freight
+- [CAR-02](carriers/car-02.md): Bluefern Cold Transport
 - [CAR-03](carriers/car-03.md): Kestrel Ridge Logistics
+- [CAR-04](carriers/car-04.md): Brindlebrook Carriers
 - [CAR-05](carriers/car-05.md): Silvermeadow Transit
 - [CAR-05](carriers/silver-meadow.md): Silver Meadow Transport
+- [CAR-06](carriers/car-06.md): Westbridge Freight Lines
 
 ## Lanes
 
 - [LN-01](lanes/ln-01.md): Northfield Alder Glen Plant to Briarhaven DC
 - [LN-02](lanes/ln-02.md): Northfield Alder Glen Plant to Foxmere DC
+- [LN-03](lanes/ln-03.md): Northfield Alder Glen Plant to Mapleford DC
+- [LN-04](lanes/ln-04.md): Northfield Willow Bend Plant to Briarhaven DC
 - [LN-05](lanes/ln-05.md): Northfield Willow Bend Plant to Stonewillow DC
+- [LN-06](lanes/ln-06.md): Northfield Willow Bend Plant to Foxmere DC
 - [LN-07](lanes/ln-07.md): Northfield Cedar Hollow Plant to Mapleford DC
 - [LN-08](lanes/ln-08.md): Northfield Cedar Hollow Plant to Stonewillow DC
 - [LN-09](lanes/ln-09.md): Northfield Cedar Hollow Plant to Briarhaven DC
